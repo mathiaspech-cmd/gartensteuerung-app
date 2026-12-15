@@ -1,0 +1,42 @@
+
+name: Build Gartensteuerung iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project Gartensteuerung.xcodeproj \
+            -scheme Gartensteuerung \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/Gartensteuerung.app build/Payload/
+          cd build
+          /usr/bin/zip -r Gartensteuerung-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gartensteuerung-unsigned-IPA
+          path: build/Gartensteuerung-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
