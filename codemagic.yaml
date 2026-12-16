@@ -1,0 +1,33 @@
+workflows:
+  gartensteuerung-ios:
+    name: Gartensteuerung iOS (unsignierte IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Xcode-Projekt bauen (ohne Signierung)
+        script: |
+          set -e
+          xcodebuild \
+            -project "$CM_BUILD_DIR/Gartensteuerung.xcodeproj" \
+            -scheme "Gartensteuerung" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Unsigned IPA paketieren
+        script: |
+          set -e
+          mkdir -p "$CM_BUILD_DIR/build/Payload"
+          cp -R "$CM_BUILD_DIR/build/DerivedData/Build/Products/Release-iphoneos/Gartensteuerung.app" "$CM_BUILD_DIR/build/Payload/"
+          cd "$CM_BUILD_DIR/build"
+          /usr/bin/zip -r Gartensteuerung-unsigned.ipa Payload
+
+    artifacts:
+      - build/Gartensteuerung-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
