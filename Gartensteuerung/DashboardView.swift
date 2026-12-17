@@ -84,8 +84,13 @@ struct DashboardView: View {
                     .background(fanIsOn ? Color.green.opacity(0.2) : Color.gray.opacity(0.2), in: Capsule())
                     .foregroundStyle(fanIsOn ? .green : .white.opacity(0.75))
             }
-            CommandButton(title: fanIsOn ? "Ventilator ausschalten" : "Ventilator einschalten", symbol: "power", color: fanIsOn ? .red : .blue, disabled: !bluetooth.connected) {
-                bluetooth.send(fanIsOn ? "FAN_OFF" : "FAN_ON")
+            HStack(spacing: 10) {
+                CommandButton(title: "EIN", symbol: "power", color: .blue, disabled: !bluetooth.connected) {
+                    bluetooth.send("FAN_ON")
+                }
+                CommandButton(title: "AUS", symbol: "power", color: .red, disabled: !bluetooth.connected) {
+                    bluetooth.send("FAN_OFF")
+                }
             }
         }
         .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
