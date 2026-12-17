@@ -62,6 +62,21 @@ struct DashboardView: View {
                 Text(windowText).font(.title2.bold()).foregroundStyle(.white)
                 Spacer()
             }
+            if let detail = bluetooth.status?.window_detail, !detail.isEmpty {
+                HStack(alignment: .top, spacing: 9) {
+                    Image(systemName: detail.contains("Sicherheitspause") ? "shield.lefthalf.filled" : (detail.contains("fährt") ? "arrow.triangle.2.circlepath" : "info.circle"))
+                        .foregroundStyle(detail.contains("Sicherheitspause") ? .orange : .cyan)
+                        .font(.headline)
+                    Text(detail)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(detail.contains("Sicherheitspause") ? .orange : .white.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+            }
             HStack(spacing: 10) {
                 CommandButton(title: "Öffnen", symbol: "arrow.up", color: .blue, disabled: !bluetooth.connected) { bluetooth.send("WINDOW_OPEN") }
                 CommandButton(title: "Schließen", symbol: "arrow.down", color: .indigo, disabled: !bluetooth.connected) { bluetooth.send("WINDOW_CLOSE") }
