@@ -1,0 +1,157 @@
+import Foundation
+import CoreBluetooth
+import SwiftUI
+
+struct PlasteStatus: Decodable {
+    let device: String?
+    let wifi: Bool?
+    let ip: String?
+    let temperature_outside: Double?
+    let temperature_inside: Double?
+    let window: String?
+    let window_data_valid: Bool?
+    let fan: String?
+    let fan_data_valid: Bool?
+    let window_auto_open_c: Double?
+    let window_auto_close_c: Double?
+    let time_epoch: Int?
+}
+
+@MainActor
+final class BluetoothController: NSObject, ObservableObject {
+    @Published var connected = false
+    @Published var scanning = false
+    @Published var status: PlasteStatus?
+    @Published var message = "Suche Gartensteuerung …"
+    @Published var lastUpdate: Date?
+
+    private var central: CBCentralManager!
+    private var peripheral: CBPeripheral?
+    private var commandCharacteristic: CBCharacteristic?
+    private var statusCharacteristic: CBCharacteristic?
+    private var reconnectTimer: Timer?
+
+    private let serviceID = CBUUID(string: "8f3a1000-7c2b-4d9e-a1f0-1234567890ab")
+    private let commandID = CBUUID(string: "8f3a1001-7c2b-4d9e-a1f0-1234567890ab")
+    private let statusID = CBUUID(string: "8f3a1002-7c2b-4d9e-a1f0-1234567890ab")
+
+    override init() {
+        super.init()
+        central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    func startScan() {
+        guard central.state == .poweredOn else {
+            message = "Bluetooth am iPhone einschalten"
+            return
+        }
+        scanning = true
+        message = "Suche Gartensteuerung …"
+        central.scanForPeripherals(withServices: [serviceID], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+    }
+
+    func send(_ command: String) {
+        guard connected, let peripheral, let characteristic = commandCharacteristic,
+              let data = command.data(using: .utf8) else {
+            message = "Keine Bluetooth-Verbindung"
+            return
+        }
+        let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
+        peripheral.writeValue(data, for: characteristic, type: type)
+    }
+
+    private func subscribe(to peripheral: CBPeripheral) {
+        peripheral.discoverServices([serviceID])
+    }
+
+    private func scheduleReconnect() {
+        reconnectTimer?.invalidate()
+        reconnectTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, !self.connected, self.central.state == .poweredOn else { return }
+                self.startScan()
+            }
+        }
+    }
+}
+
+extension BluetoothController: CBCentralManagerDelegate {
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        switch central.state {
+        case .poweredOn: startScan()
+        case .poweredOff: connected = false; message = "Bluetooth ist ausgeschaltet"
+        case .unauthorized: message = "Bluetooth-Zugriff in den iPhone-Einstellungen erlauben"
+        case .unsupported: message = "Bluetooth LE wird nicht unterstützt"
+        default: message = "Bluetooth wird vorbereitet …"
+        }
+    }
+
+    func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
+                        advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        guard self.peripheral == nil || !connected else { return }
+        guard peripheral.name == "Plaste Kasten" || advertisementData[CBAdvertisementDataLocalNameKey] as? String == "Plaste Kasten" else { return }
+        self.peripheral = peripheral
+        peripheral.delegate = self
+        scanning = false
+        central.stopScan()
+        message = "Verbinde mit Gartensteuerung …"
+        central.connect(peripheral, options: nil)
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        connected = true
+        message = "Bluetooth verbunden"
+        reconnectTimer?.invalidate()
+        subscribe(to: peripheral)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        connected = false
+        self.peripheral = nil
+        message = "Verbindung fehlgeschlagen – neuer Versuch"
+        scheduleReconnect()
+    }
+
+    func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        connected = false
+        commandCharacteristic = nil
+        statusCharacteristic = nil
+        self.peripheral = nil
+        message = "Verbindung getrennt – suche erneut"
+        scheduleReconnect()
+    }
+}
+
+extension BluetoothController: CBPeripheralDelegate {
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard error == nil, let services = peripheral.services else { message = "Bluetooth-Dienst nicht gefunden"; return }
+        for service in services where service.uuid == serviceID {
+            peripheral.discoverCharacteristics([commandID, statusID], for: service)
+        }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard error == nil, let characteristics = service.characteristics else { message = "Bluetooth-Kanäle nicht gefunden"; return }
+        for characteristic in characteristics {
+            if characteristic.uuid == commandID { commandCharacteristic = characteristic }
+            if characteristic.uuid == statusID {
+                statusCharacteristic = characteristic
+                peripheral.setNotifyValue(true, for: characteristic)
+                peripheral.readValue(for: characteristic)
+            }
+        }
+        message = "Verbunden – empfange Anlagendaten"
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard error == nil, characteristic.uuid == statusID, let data = characteristic.value else { return }
+        do {
+            let decoded = try JSONDecoder().decode(PlasteStatus.self, from: data)
+            status = decoded
+            lastUpdate = Date()
+            message = "Daten werden live empfangen"
+        } catch {
+            // Ignore incomplete or malformed notifications; the next update may contain valid JSON.
+        }
+    }
+}
