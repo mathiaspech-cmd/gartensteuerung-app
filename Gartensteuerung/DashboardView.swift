@@ -26,6 +26,7 @@ struct DashboardView: View {
                     }
                     windowCard
                     fanCard
+                    extraSwitchCard
                     connectionCard
                     footer
                 }
@@ -92,6 +93,31 @@ struct DashboardView: View {
                     bluetooth.send("FAN_OFF")
                 }
             }
+        }
+        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    // Platzhalter für einen späteren zusätzlichen ESP-Schalter.
+    // Die Tasten bleiben deaktiviert, bis dessen ESP und Befehle eingerichtet sind.
+    private var extraSwitchCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("ZUSÄTZLICHER SCHALTER", systemImage: "switch.2")
+                .font(.headline).foregroundStyle(.white.opacity(0.8))
+            HStack {
+                Text("Noch nicht eingerichtet")
+                    .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.75))
+                Spacer()
+                Text("OFFLINE")
+                    .font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(Color.gray.opacity(0.2), in: Capsule())
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            HStack(spacing: 10) {
+                CommandButton(title: "EIN", symbol: "power", color: .blue, disabled: true) {}
+                CommandButton(title: "AUS", symbol: "power", color: .red, disabled: true) {}
+            }
+            Text("Für einen weiteren ESP32-C3 vorbereitet. Sobald das Gerät eingerichtet ist, aktivieren wir die Steuerung.")
+                .font(.caption).foregroundStyle(.white.opacity(0.55))
         }
         .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
     }
