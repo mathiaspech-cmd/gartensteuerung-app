@@ -31,6 +31,7 @@ final class BluetoothController: NSObject, ObservableObject {
     private var commandCharacteristic: CBCharacteristic?
     private var statusCharacteristic: CBCharacteristic?
     private var reconnectTimer: Timer?
+    private var statusRefreshTimer: Timer?
     private var pendingCommands: [String] = []
     private var waitingForWriteResponse = false
     private var commandTimeoutTimer: Timer?
@@ -118,6 +119,23 @@ final class BluetoothController: NSObject, ObservableObject {
         peripheral.discoverServices([serviceID])
     }
 
+    private func startStatusRefresh() {
+        statusRefreshTimer?.invalidate()
+        statusRefreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.connected,
+                      let peripheral = self.peripheral,
+                      let characteristic = self.statusCharacteristic else { return }
+                peripheral.readValue(for: characteristic)
+            }
+        }
+    }
+
+    private func stopStatusRefresh() {
+        statusRefreshTimer?.invalidate()
+        statusRefreshTimer = nil
+    }
+
     private func resetCommandQueue() {
         commandTimeoutTimer?.invalidate()
         commandTimeoutTimer = nil
@@ -143,6 +161,7 @@ extension BluetoothController: CBCentralManagerDelegate {
         case .poweredOn: startScan()
         case .poweredOff:
             connected = false
+            stopStatusRefresh()
             resetCommandQueue()
             message = "Bluetooth ist ausgeschaltet"
         case .unauthorized: message = "Bluetooth-Zugriff in den iPhone-Einstellungen erlauben"
@@ -172,6 +191,7 @@ extension BluetoothController: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         connected = false
+        stopStatusRefresh()
         self.peripheral = nil
         resetCommandQueue()
         message = "Verbindung fehlgeschlagen – neuer Versuch"
@@ -180,6 +200,7 @@ extension BluetoothController: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         connected = false
+        stopStatusRefresh()
         commandCharacteristic = nil
         statusCharacteristic = nil
         self.peripheral = nil
@@ -211,6 +232,7 @@ extension BluetoothController: CBPeripheralDelegate {
                 statusCharacteristic = characteristic
                 peripheral.setNotifyValue(true, for: characteristic)
                 peripheral.readValue(for: characteristic)
+                startStatusRefresh()
             }
         }
         message = "Verbunden – empfange Anlagendaten"
