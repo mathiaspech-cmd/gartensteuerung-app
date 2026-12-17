@@ -9,6 +9,7 @@ struct PlasteStatus: Decodable {
     let temperature_outside: Double?
     let temperature_inside: Double?
     let window: String?
+    let window_detail: String?
     let window_data_valid: Bool?
     let fan: String?
     let fan_data_valid: Bool?
