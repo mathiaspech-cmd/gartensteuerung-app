@@ -24,12 +24,16 @@ final class BluetoothController: NSObject, ObservableObject {
     @Published var status: PlasteStatus?
     @Published var message = "Suche Gartensteuerung …"
     @Published var lastUpdate: Date?
+    @Published var commandInProgress = false
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var commandCharacteristic: CBCharacteristic?
     private var statusCharacteristic: CBCharacteristic?
     private var reconnectTimer: Timer?
+    private var pendingCommands: [String] = []
+    private var waitingForWriteResponse = false
+    private var commandTimeoutTimer: Timer?
 
     private let serviceID = CBUUID(string: "8f3a1000-7c2b-4d9e-a1f0-1234567890ab")
     private let commandID = CBUUID(string: "8f3a1001-7c2b-4d9e-a1f0-1234567890ab")
@@ -45,23 +49,81 @@ final class BluetoothController: NSObject, ObservableObject {
             message = "Bluetooth am iPhone einschalten"
             return
         }
+        guard !connected else { return }
         scanning = true
         message = "Suche Gartensteuerung …"
         central.scanForPeripherals(withServices: [serviceID], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
     }
 
+    // Befehle werden der Reihe nach gesendet. Dadurch überschreiben sich schnelle
+    // Tastendrücke nicht gegenseitig und jede Schreibbestätigung wird abgewartet.
     func send(_ command: String) {
-        guard connected, let peripheral, let characteristic = commandCharacteristic,
-              let data = command.data(using: .utf8) else {
+        guard connected, peripheral != nil, commandCharacteristic != nil else {
             message = "Keine Bluetooth-Verbindung"
             return
         }
-        let type: CBCharacteristicWriteType = characteristic.properties.contains(.write) ? .withResponse : .withoutResponse
-        peripheral.writeValue(data, for: characteristic, type: type)
+        guard pendingCommands.count < 20 else {
+            message = "Bitte kurz warten – Befehlswarteschlange voll"
+            return
+        }
+        pendingCommands.append(command)
+        commandInProgress = true
+        message = "Sende: \(command)"
+        sendNextCommand()
+    }
+
+    private func sendNextCommand() {
+        guard connected, !waitingForWriteResponse,
+              let peripheral, let characteristic = commandCharacteristic,
+              !pendingCommands.isEmpty else {
+            if pendingCommands.isEmpty && !waitingForWriteResponse {
+                commandInProgress = false
+            }
+            return
+        }
+
+        guard let data = pendingCommands.first?.data(using: .utf8) else {
+            pendingCommands.removeFirst()
+            sendNextCommand()
+            return
+        }
+
+        if characteristic.properties.contains(.write) {
+            waitingForWriteResponse = true
+            peripheral.writeValue(data, for: characteristic, type: .withResponse)
+            commandTimeoutTimer?.invalidate()
+            commandTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.waitingForWriteResponse else { return }
+                    self.waitingForWriteResponse = false
+                    self.message = "Keine Bluetooth-Schreibbestätigung erhalten"
+                    self.commandInProgress = false
+                    self.pendingCommands.removeAll()
+                }
+            }
+        } else if characteristic.properties.contains(.writeWithoutResponse) {
+            guard peripheral.canSendWriteWithoutResponse else { return }
+            peripheral.writeValue(data, for: characteristic, type: .withoutResponse)
+            pendingCommands.removeFirst()
+            message = "Befehl gesendet – warte auf Anlagenstatus"
+            sendNextCommand()
+        } else {
+            pendingCommands.removeAll()
+            commandInProgress = false
+            message = "Bluetooth-Kanal erlaubt kein Schreiben"
+        }
     }
 
     private func subscribe(to peripheral: CBPeripheral) {
         peripheral.discoverServices([serviceID])
+    }
+
+    private func resetCommandQueue() {
+        commandTimeoutTimer?.invalidate()
+        commandTimeoutTimer = nil
+        pendingCommands.removeAll()
+        waitingForWriteResponse = false
+        commandInProgress = false
     }
 
     private func scheduleReconnect() {
@@ -79,7 +141,10 @@ extension BluetoothController: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn: startScan()
-        case .poweredOff: connected = false; message = "Bluetooth ist ausgeschaltet"
+        case .poweredOff:
+            connected = false
+            resetCommandQueue()
+            message = "Bluetooth ist ausgeschaltet"
         case .unauthorized: message = "Bluetooth-Zugriff in den iPhone-Einstellungen erlauben"
         case .unsupported: message = "Bluetooth LE wird nicht unterstützt"
         default: message = "Bluetooth wird vorbereitet …"
@@ -108,6 +173,7 @@ extension BluetoothController: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         connected = false
         self.peripheral = nil
+        resetCommandQueue()
         message = "Verbindung fehlgeschlagen – neuer Versuch"
         scheduleReconnect()
     }
@@ -117,6 +183,7 @@ extension BluetoothController: CBCentralManagerDelegate {
         commandCharacteristic = nil
         statusCharacteristic = nil
         self.peripheral = nil
+        resetCommandQueue()
         message = "Verbindung getrennt – suche erneut"
         scheduleReconnect()
     }
@@ -124,14 +191,20 @@ extension BluetoothController: CBCentralManagerDelegate {
 
 extension BluetoothController: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        guard error == nil, let services = peripheral.services else { message = "Bluetooth-Dienst nicht gefunden"; return }
+        guard error == nil, let services = peripheral.services else {
+            message = "Bluetooth-Dienst nicht gefunden"
+            return
+        }
         for service in services where service.uuid == serviceID {
             peripheral.discoverCharacteristics([commandID, statusID], for: service)
         }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        guard error == nil, let characteristics = service.characteristics else { message = "Bluetooth-Kanäle nicht gefunden"; return }
+        guard error == nil, let characteristics = service.characteristics else {
+            message = "Bluetooth-Kanäle nicht gefunden"
+            return
+        }
         for characteristic in characteristics {
             if characteristic.uuid == commandID { commandCharacteristic = characteristic }
             if characteristic.uuid == statusID {
@@ -141,6 +214,31 @@ extension BluetoothController: CBPeripheralDelegate {
             }
         }
         message = "Verbunden – empfange Anlagendaten"
+        sendNextCommand()
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == commandID else { return }
+        commandTimeoutTimer?.invalidate()
+        commandTimeoutTimer = nil
+        waitingForWriteResponse = false
+
+        if let error {
+            pendingCommands.removeAll()
+            commandInProgress = false
+            message = "Befehl fehlgeschlagen: \(error.localizedDescription)"
+            return
+        }
+
+        if !pendingCommands.isEmpty {
+            pendingCommands.removeFirst()
+        }
+        message = "Befehl bestätigt – warte auf Anlagenstatus"
+        sendNextCommand()
+    }
+
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        sendNextCommand()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
@@ -149,9 +247,11 @@ extension BluetoothController: CBPeripheralDelegate {
             let decoded = try JSONDecoder().decode(PlasteStatus.self, from: data)
             status = decoded
             lastUpdate = Date()
-            message = "Daten werden live empfangen"
+            if !commandInProgress {
+                message = "Daten werden live empfangen"
+            }
         } catch {
-            // Ignore incomplete or malformed notifications; the next update may contain valid JSON.
+            // Ungültige oder unvollständige Statuspakete ignorieren.
         }
     }
 }
