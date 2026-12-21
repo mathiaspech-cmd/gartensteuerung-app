@@ -55,6 +55,64 @@ workflows:
             afconvert -f caff -d LEI16@44100 "Ansage${hour}.aiff" "Ansage${hour}.caf"
             rm "Ansage${hour}.aiff"
           done
+      - name: App-Symbol erzeugen
+        script: |
+          set -e
+          python3 -m pip install --quiet Pillow
+          mkdir -p "$CM_BUILD_DIR/UhrAnsage/Assets.xcassets/AppIcon.appiconset"
+          python3 <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import math, os
+          S=1024
+          im=Image.new("RGB",(S,S),(5,18,38))
+          px=im.load()
+          for y in range(S):
+              t=y/(S-1)
+              col=(int(5+3*t),int(20+34*t),int(48+55*t))
+              for x in range(S): px[x,y]=col
+          d=ImageDraw.Draw(im)
+          d.rounded_rectangle((24,24,1000,1000),radius=190,outline=(75,180,235),width=18)
+          d.rounded_rectangle((48,48,976,976),radius=165,outline=(20,95,150),width=7)
+          # clock bells and handle
+          d.arc((300,100,724,390),180,360,fill=(115,205,250),width=24)
+          d.ellipse((250,170,380,300),fill=(65,155,215),outline=(175,225,250),width=12)
+          d.ellipse((644,170,774,300),fill=(65,155,215),outline=(175,225,250),width=12)
+          # clock face
+          d.ellipse((165,230,859,924),fill=(218,242,252),outline=(75,175,230),width=28)
+          d.ellipse((190,255,834,899),outline=(7,45,75),width=10)
+          cx=cy=512
+          for i in range(60):
+              a=math.radians(i*6-90)
+              r1=290 if i%5==0 else 305
+              r2=330
+              w=11 if i%5==0 else 5
+              d.line((cx+math.cos(a)*r1,cy+math.sin(a)*r1,cx+math.cos(a)*r2,cy+math.sin(a)*r2),fill=(5,40,68),width=w)
+          try:
+              font=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf",64)
+              small=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf",40)
+              bold=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf",62)
+          except:
+              font=small=bold=ImageFont.load_default()
+          for n in range(1,13):
+              a=math.radians(n*30-90)
+              x=cx+math.cos(a)*245
+              y=cy+math.sin(a)*245
+              box=d.textbbox((0,0),str(n),font=font)
+              d.text((x-(box[2]-box[0])/2,y-(box[3]-box[1])/2-5),str(n),font=font,fill=(5,30,55))
+          d.line((cx,cy,cx-145,cy-100),fill=(5,35,65),width=24)
+          d.line((cx,cy,cx+185,cy-160),fill=(5,35,65),width=17)
+          d.ellipse((cx-22,cy-22,cx+22,cy+22),fill=(20,105,165))
+          # sound waves
+          for rad in (375,415,455):
+              d.arc((cx-rad,cy-rad,cx+rad,cy+rad),-35,35,fill=(65,170,230),width=13)
+              d.arc((cx-rad,cy-rad,cx+rad,cy+rad),145,215,fill=(65,170,230),width=13)
+          # bottom label
+          d.rounded_rectangle((105,820,919,950),radius=58,fill=(5,28,55),outline=(60,165,220),width=8)
+          label="UHR-ANSAGE"
+          box=d.textbbox((0,0),label,font=bold)
+          d.text(((S-(box[2]-box[0]))/2,850),label,font=bold,fill=(220,245,255))
+          im.save("$CM_BUILD_DIR/UhrAnsage/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+          PY
       - name: Uhr-Ansage bauen
         script: |
           set -e
