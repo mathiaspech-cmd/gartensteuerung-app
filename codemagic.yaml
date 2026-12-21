@@ -8,6 +8,89 @@ workflows:
       xcode: latest
 
     scripts:
+      - name: Neues Gartensteuerungs-App-Symbol erzeugen
+        script: |
+          set -e
+          python3 -m pip install --quiet Pillow
+          mkdir -p "$CM_BUILD_DIR/Gartensteuerung/Assets.xcassets/AppIcon.appiconset"
+          python3 <<'PY'
+          from PIL import Image, ImageDraw, ImageFont, ImageFilter
+          import math, os
+          S=1024
+          im=Image.new("RGB",(S,S))
+          px=im.load()
+          for y in range(S):
+              for x in range(S):
+                  glow=max(0,1-math.sqrt(((x-770)/760)**2+((y-470)/700)**2))
+                  t=y/(S-1)
+                  px[x,y]=(int(3+8*t+glow*24),int(16+20*t+glow*45),int(35+32*t+glow*65))
+          d=ImageDraw.Draw(im)
+          d.rounded_rectangle((14,14,1010,1010),radius=190,outline=(20,150,255),width=18)
+          # soft garden ground and lawn
+          d.ellipse((-100,590,1120,1190),fill=(9,65,35),outline=(24,110,52),width=8)
+          # garden shed
+          d.polygon([(570,260),(825,105),(1060,260),(1060,720),(570,720)],fill=(64,43,29),outline=(18,24,30))
+          d.polygon([(530,270),(825,70),(1090,270),(1050,320),(825,160),(590,320)],fill=(19,31,48),outline=(50,100,145),width=12)
+          d.rectangle((760,385,965,625),fill=(30,35,38),outline=(105,75,48),width=16)
+          d.rectangle((785,410,940,585),fill=(255,174,66),outline=(90,55,32),width=12)
+          d.line((862,410,862,585),fill=(100,64,35),width=10)
+          d.line((785,495,940,495),fill=(100,64,35),width=10)
+          d.ellipse((825,220,865,260),fill=(255,220,140))
+          # garden shrubs and flowers
+          for x,y,r,col in [(90,570,95,(22,100,45)),(190,690,110,(27,125,48)),(950,700,110,(20,95,42)),(470,700,100,(24,110,44))]:
+              d.ellipse((x-r,y-r,x+r,y+r),fill=col)
+          for x,y in [(100,600),(165,670),(220,620),(940,650),(880,720)]:
+              for a in range(5):
+                  ang=a*math.pi*2/5
+                  cx=x+math.cos(ang)*24; cy=y+math.sin(ang)*24
+                  d.ellipse((cx-22,cy-22,cx+22,cy+22),fill=(235,65,155))
+              d.ellipse((x-13,y-13,x+13,y+13),fill=(255,215,90))
+          # central translucent dark plate
+          d.rounded_rectangle((115,115,910,700),radius=120,fill=(4,22,32),outline=(75,185,225),width=8)
+          # house outline
+          d.line([(250,410),(512,185),(775,410),(715,410),(715,625),(310,625),(310,410),(250,410)],fill=(235,250,255),width=34,joint="curve")
+          # wifi symbol
+          d.arc((385,285,640,520),205,335,fill=(40,205,255),width=28)
+          d.arc((425,340,600,500),205,335,fill=(40,205,255),width=25)
+          d.ellipse((493,455,531,493),fill=(40,205,255))
+          # sprouting leaves
+          d.ellipse((400,520,510,610),fill=(100,235,65))
+          d.ellipse((514,520,624,610),fill=(130,255,70))
+          d.line((512,610,512,530),fill=(25,100,35),width=15)
+          d.line((512,580,450,545),fill=(25,100,35),width=9)
+          d.line((512,580,574,545),fill=(25,100,35),width=9)
+          # four control tiles
+          xs=[115,315,515,715]
+          colors=[(30,145,220),(235,165,25),(30,155,220),(30,145,220)]
+          for x,col in zip(xs,colors):
+              d.rounded_rectangle((x,725,x+175,890),radius=38,fill=(5,25,42),outline=col,width=9)
+          # thermometer
+          d.rounded_rectangle((185,755,220,850),radius=18,outline=(240,245,255),width=9)
+          d.ellipse((174,825,231,882),fill=(240,55,45),outline=(245,245,255),width=8)
+          d.line((202,780,202,846),fill=(240,55,45),width=13)
+          # bulb
+          d.ellipse((365,755,445,835),outline=(255,215,80),width=12)
+          d.line((382,838,428,838),fill=(255,215,80),width=10)
+          d.line((386,856,424,856),fill=(255,215,80),width=9)
+          # fan
+          d.ellipse((590,790,615,815),fill=(100,220,255))
+          for a in range(4):
+              ang=a*math.pi/2
+              x=602+math.cos(ang)*40; y=802+math.sin(ang)*40
+              d.ellipse((x-18,y-32,x+18,y+32),fill=(50,190,245))
+          # water drop
+          d.polygon([(802,755),(760,820),(770,860),(805,875),(840,860),(850,820)],fill=(45,175,255),outline=(225,245,255))
+          try:
+              font=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf",76)
+          except:
+              font=ImageFont.load_default()
+          title="Gartensteuerung"
+          box=d.textbbox((0,0),title,font=font)
+          d.text(((S-(box[2]-box[0]))/2,900),title,font=font,fill=(245,252,255),stroke_width=2,stroke_fill=(3,20,30))
+          d.line((190,995,834,995),fill=(80,235,50),width=8)
+          im.save(os.path.join(os.environ["CM_BUILD_DIR"],"Gartensteuerung/Assets.xcassets/AppIcon.appiconset/AppIcon.png"))
+          PY
+
       - name: Xcode-Projekt bauen (ohne Signierung)
         script: |
           set -e
