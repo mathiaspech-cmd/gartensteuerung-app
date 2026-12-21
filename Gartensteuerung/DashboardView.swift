@@ -20,6 +20,7 @@ struct DashboardView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header
+                    liveBanner
                     HStack(spacing: 12) {
                         TemperatureCard(title: "AUSSEN", value: bluetooth.status?.temperature_outside, icon: "sun.max.fill", tint: .orange)
                         TemperatureCard(title: "INNEN", value: bluetooth.status?.temperature_inside, icon: "house.fill", tint: .cyan)
@@ -51,6 +52,24 @@ struct DashboardView: View {
                 .padding(13).background(.white.opacity(0.08), in: Circle())
         }
         .padding(.vertical, 8)
+    }
+
+    private var liveBanner: some View {
+        HStack(spacing: 12) {
+            Circle().fill(bluetooth.connected ? Color.green : Color.orange).frame(width: 11, height: 11)
+                .shadow(color: (bluetooth.connected ? Color.green : Color.orange).opacity(0.7), radius: 7)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(bluetooth.connected ? "LIVE-VERBINDUNG" : "VERBINDUNG WIRD HERGESTELLT")
+                    .font(.caption.bold()).tracking(1).foregroundStyle(.white.opacity(0.7))
+                Text(bluetooth.message).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "antenna.radiowaves.left.and.right")
+                .font(.title2.bold()).foregroundStyle(.cyan)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .background(LinearGradient(colors: [Color.green.opacity(0.20), Color.cyan.opacity(0.10)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(bluetooth.connected ? Color.green.opacity(0.55) : Color.orange.opacity(0.45), lineWidth: 1))
     }
 
     private var windowCard: some View {
@@ -172,7 +191,7 @@ private struct TemperatureCard: View {
                 .font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.75).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+        .padding(16).background(LinearGradient(colors: [tint.opacity(0.18), Color.white.opacity(0.055)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
     }
 }
 
