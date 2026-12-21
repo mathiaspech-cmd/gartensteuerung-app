@@ -120,10 +120,10 @@ workflows:
       - name: Unsigned IPA paketieren
         script: |
           set -e
-          mkdir -p "$CM_BUILD_DIR/build/UhrAnsagePayload"
-          cp -R "$CM_BUILD_DIR/build/UhrAnsageDerivedData/Build/Products/Release-iphoneos/UhrAnsage.app" "$CM_BUILD_DIR/build/UhrAnsagePayload/"
-          cd "$CM_BUILD_DIR/build"
-          /usr/bin/zip -r Uhr-Ansage-unsigned.ipa UhrAnsagePayload
+          mkdir -p "$CM_BUILD_DIR/build/UhrAnsageIPARoot/Payload"
+          cp -R "$CM_BUILD_DIR/build/UhrAnsageDerivedData/Build/Products/Release-iphoneos/UhrAnsage.app" "$CM_BUILD_DIR/build/UhrAnsageIPARoot/Payload/"
+          cd "$CM_BUILD_DIR/build/UhrAnsageIPARoot"
+          /usr/bin/zip -r "$CM_BUILD_DIR/build/Uhr-Ansage-unsigned.ipa" Payload
     artifacts:
       - build/Uhr-Ansage-unsigned.ipa
       - /tmp/xcodebuild_logs/*.log
