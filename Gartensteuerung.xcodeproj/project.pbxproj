@@ -8,7 +8,7 @@
 /* Begin PBXBuildFile section */
     A10000000000000000000001 /* GartensteuerungApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* GartensteuerungApp.swift */; };
     A10000000000000000000002 /* BluetoothController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* BluetoothController.swift */; };
-    A10000000000000000000003 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* DashboardView.swift */; };
+    A10000000000000000000003 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* DashboardView.swift */; };\n    A10000000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -16,7 +16,7 @@
     B10000000000000000000002 /* BluetoothController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothController.swift; sourceTree = "<group>"; };
     B10000000000000000000003 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
     B10000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-    B10000000000000000000005 /* Gartensteuerung.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gartensteuerung.app; sourceTree = BUILT_PRODUCTS_DIR; };
+    B10000000000000000000005 /* Gartensteuerung.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gartensteuerung.app; sourceTree = BUILT_PRODUCTS_DIR; };\n    B10000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -25,7 +25,7 @@
 
 /* Begin PBXGroup section */
     D10000000000000000000001 = {isa = PBXGroup; children = (D10000000000000000000002 /* Gartensteuerung */, D10000000000000000000003 /* Products */, ); sourceTree = "<group>"; };
-    D10000000000000000000002 /* Gartensteuerung */ = {isa = PBXGroup; children = (B10000000000000000000001 /* GartensteuerungApp.swift */, B10000000000000000000002 /* BluetoothController.swift */, B10000000000000000000003 /* DashboardView.swift */, B10000000000000000000004 /* Info.plist */, ); path = Gartensteuerung; sourceTree = "<group>"; };
+    D10000000000000000000002 /* Gartensteuerung */ = {isa = PBXGroup; children = (B10000000000000000000001 /* GartensteuerungApp.swift */, B10000000000000000000002 /* BluetoothController.swift */, B10000000000000000000003 /* DashboardView.swift */, B10000000000000000000004 /* Info.plist */, B10000000000000000000006 /* Assets.xcassets */, ); path = Gartensteuerung; sourceTree = "<group>"; };
     D10000000000000000000003 /* Products */ = {isa = PBXGroup; children = (B10000000000000000000005 /* Gartensteuerung.app */, ); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
@@ -71,7 +71,7 @@
 /* Begin XCBuildConfiguration section */
     F10000000000000000000003 /* Project Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
     F10000000000000000000004 /* Project Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release; };
-    F10000000000000000000005 /* Target Debug */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = ""; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Gartensteuerung/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = de.gartensteuerung.app; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+    F10000000000000000000005 /* Target Debug */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Gartensteuerung/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = de.gartensteuerung.app; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
     F10000000000000000000006 /* Target Release */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = ""; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Gartensteuerung/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = de.gartensteuerung.app; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
 /* End XCBuildConfiguration section */
 
