@@ -46,9 +46,9 @@ workflows:
           cd "$CM_BUILD_DIR/UhrAnsage"
           for hour in {7..22}; do
             case "$hour" in
-              9) phrase="Es ist 9 Uhr Frühstück" ;;
-              12) phrase="Es ist 12 Uhr Mittag" ;;
-              16) phrase="Es ist 16 Uhr Feierabend" ;;
+              9) phrase="Frühstück" ;;
+              12) phrase="Mittag" ;;
+              16) phrase="Feierabend" ;;
               *) phrase="Es ist $hour Uhr" ;;
             esac
             say -v Anna -o "Ansage${hour}.aiff" "$phrase"
