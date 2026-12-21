@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import ActivityKit
 import AlarmKit
 
 struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
@@ -39,7 +40,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                     let time = Alarm.Schedule.Relative.Time(hour: hour, minute: 0)
                     let recurrence = Alarm.Schedule.Relative.Recurrence.weekly(weekdays)
                     let schedule = Alarm.Schedule.Relative(time: time, repeats: recurrence)
-                    let alert = AlarmPresentation.Alert(title:phrase(hour))
+                    let alert = AlarmPresentation.Alert(title:LocalizedStringResource(stringLiteral: phrase(hour)))
                     let attributes = AlarmAttributes<ClockAlarmMetadata>(
                         presentation:AlarmPresentation(alert:alert),
                         metadata:ClockAlarmMetadata(),
