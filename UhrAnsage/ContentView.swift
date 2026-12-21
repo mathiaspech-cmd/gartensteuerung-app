@@ -202,9 +202,10 @@ final class AlarmViewModel: ObservableObject {
                     return
                 }
 
-                let pending = await center.pendingNotificationRequests()
-                let oldIDs = pending.map(\.identifier).filter { $0.hasPrefix(notificationPrefix) }
-                center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+                // Alte und eventuell doppelt angelegte Uhr-Ansagen vollständig entfernen.
+                // Danach wird pro Stunde genau eine wiederkehrende Mitteilung eingerichtet.
+                center.removeAllPendingNotificationRequests()
+                center.removeAllDeliveredNotifications()
 
                 for hour in 7...22 {
                     let content = UNMutableNotificationContent()
@@ -217,6 +218,8 @@ final class AlarmViewModel: ObservableObject {
                         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "Ansage\(hour).caf"))
                     }
                     content.threadIdentifier = "uhransage-stunden"
+                    content.interruptionLevel = .active
+
                     var components = DateComponents()
                     components.hour = hour
                     components.minute = 0
@@ -225,7 +228,7 @@ final class AlarmViewModel: ObservableObject {
                         identifier: "\(notificationPrefix)\(hour)", content: content, trigger: trigger)
                     try await center.add(request)
                 }
-                status = "Die stündlichen Ansagen sind eingerichtet. Die Mitteilungen verschwinden automatisch."
+                status = "Die stündlichen Ansagen sind eingerichtet. Pro Stunde wird nur eine Ansage ausgelöst."
                 await refreshWeather()
                 WeatherBackground.scheduleNext()
             } catch {
