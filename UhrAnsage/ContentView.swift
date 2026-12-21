@@ -29,7 +29,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                     status = "Bitte erlaube Uhr-Ansage den Zugriff auf Alarme."
                     return
                 }
-                let existing = Set(manager.alarms.map(\.id))
+                let existing = Set(try manager.alarms.map(\.id))
                 var added = 0
                 let weekdays: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
                 for hour in 7...22 {
