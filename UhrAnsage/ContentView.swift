@@ -16,7 +16,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
         case 9: return "Es ist 9 Uhr Frühstück"
         case 12: return "Es ist 12 Uhr Mittag"
         case 16: return "Es ist 16 Uhr Feierabend"
-        default: return "Es ist \\(hour) Uhr"
+        default: return "Es ist \(hour) Uhr"
         }
     }
 
@@ -32,7 +32,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                     status = "Bitte erlaube Uhr-Ansage den Zugriff auf Alarme."
                     return
                 }
-                let existing = Set(try manager.alarms.map(\\.id))
+                let existing = Set(try manager.alarms.map(\.id))
                 var added = 0
                 let weekdays: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
                 for hour in 7...22 {
@@ -46,15 +46,15 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                         presentation:AlarmPresentation(alert:alert),
                         metadata:ClockAlarmMetadata(),
                         tintColor:.orange)
-                    let sound = AlertConfiguration.AlertSound.named("Ansage\\(hour).caf")
+                    let sound = AlertConfiguration.AlertSound.named("Ansage\(hour).caf")
                     let config = AlarmManager.AlarmConfiguration.alarm(
                         schedule:.relative(schedule), attributes:attributes, sound:sound)
                     let _ = try await manager.schedule(id:id, configuration:config)
                     added += 1
                 }
-                status = added == 0 ? "Die Ansagen sind bereits eingerichtet." : "\\(added) stündliche Ansagen eingerichtet."
+                status = added == 0 ? "Die Ansagen sind bereits eingerichtet." : "\(added) stündliche Ansagen eingerichtet."
             } catch {
-                status = "Fehler beim Einrichten: \\(error.localizedDescription)"
+                status = "Fehler beim Einrichten: \(error.localizedDescription)"
             }
         }
     }
