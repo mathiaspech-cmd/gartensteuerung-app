@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import AlarmKit
 
 struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
@@ -29,7 +30,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                     status = "Bitte erlaube Uhr-Ansage den Zugriff auf Alarme."
                     return
                 }
-                let existing = Set(try manager.alarms.map(\.id))
+                let existing = Set(manager.alarms.map(\.id))
                 var added = 0
                 let weekdays: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
                 for hour in 7...22 {
@@ -38,8 +39,7 @@ struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
                     let time = Alarm.Schedule.Relative.Time(hour: hour, minute: 0)
                     let recurrence = Alarm.Schedule.Relative.Recurrence.weekly(weekdays)
                     let schedule = Alarm.Schedule.Relative(time: time, repeats: recurrence)
-                    let stop = AlarmButton(text:"Stopp", textColor:.white, systemImageName:"stop.fill")
-                    let alert = AlarmPresentation.Alert(title:phrase(hour), stopButton:stop)
+                    let alert = AlarmPresentation.Alert(title:phrase(hour))
                     let attributes = AlarmAttributes<ClockAlarmMetadata>(
                         presentation:AlarmPresentation(alert:alert),
                         metadata:ClockAlarmMetadata(),
