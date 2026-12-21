@@ -174,7 +174,7 @@ extension BluetoothController: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard self.peripheral == nil || !connected else { return }
-        guard peripheral.name == "Plaste Kasten" || advertisementData[CBAdvertisementDataLocalNameKey] as? String == "Plaste Kasten" else { return }
+        guard peripheral.name == "Gartensteuerung" || advertisementData[CBAdvertisementDataLocalNameKey] as? String == "Gartensteuerung" else { return }
         self.peripheral = peripheral
         peripheral.delegate = self
         scanning = false
