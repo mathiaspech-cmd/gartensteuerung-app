@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DashboardView: View {
     @EnvironmentObject private var bluetooth: BluetoothController
+    @State private var showWindowSettings = false
 
     private var windowText: String {
         switch bluetooth.status?.window ?? "UNBEKANNT" {
@@ -42,6 +43,7 @@ struct DashboardView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showWindowSettings) { WindowAutomationSettingsView().environmentObject(bluetooth) }
     }
 
     private var header: some View {
@@ -59,12 +61,16 @@ struct DashboardView: View {
                     .foregroundStyle(.white.opacity(0.55))
             }
             Spacer()
-            Image(systemName: "bluetooth")
-                .font(.system(size: 21, weight: .bold))
-                .foregroundStyle(.cyan)
-                .frame(width: 48, height: 48)
-                .background(.white.opacity(0.09), in: Circle())
-                .overlay(Circle().stroke(.cyan.opacity(0.35), lineWidth: 1))
+            Button { showWindowSettings = true } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundStyle(.cyan)
+                    .frame(width: 48, height: 48)
+                    .background(.white.opacity(0.09), in: Circle())
+                    .overlay(Circle().stroke(.cyan.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fensterautomatik einstellen")
         }
         .padding(.vertical, 7)
     }
