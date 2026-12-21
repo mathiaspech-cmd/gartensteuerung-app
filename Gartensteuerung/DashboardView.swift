@@ -17,163 +17,220 @@ struct DashboardView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    header
-                    liveBanner
-                    HStack(spacing: 12) {
-                        TemperatureCard(title: "AUSSEN", value: bluetooth.status?.temperature_outside, icon: "sun.max.fill", tint: .orange)
-                        TemperatureCard(title: "INNEN", value: bluetooth.status?.temperature_inside, icon: "house.fill", tint: .cyan)
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.015, green: 0.045, blue: 0.075), Color(red: 0.035, green: 0.10, blue: 0.14), Color(red: 0.01, green: 0.025, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 15) {
+                        header
+                        liveBanner
+                        HStack(spacing: 12) {
+                            TemperatureCard(title: "Außentemperatur", value: bluetooth.status?.temperature_outside, icon: "sun.max.fill", tint: .cyan)
+                            TemperatureCard(title: "Innentemperatur", value: bluetooth.status?.temperature_inside, icon: "house.fill", tint: .orange)
+                        }
+                        windowCard
+                        fanCard
+                        extraSwitchCard
+                        connectionCard
+                        footer
                     }
-                    windowCard
-                    fanCard
-                    extraSwitchCard
-                    connectionCard
-                    footer
+                    .padding(.horizontal, 15)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
                 }
-                .padding(16)
             }
-            .background(Color(red: 0.035, green: 0.055, blue: 0.09).ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+        .preferredColorScheme(.dark)
     }
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("GARTENSTEUERUNG").font(.system(size: 25, weight: .heavy, design: .rounded)).foregroundStyle(.white)
-                HStack(spacing: 6) {
-                    Circle().fill(bluetooth.connected ? .green : .orange).frame(width: 8, height: 8)
-                    Text(bluetooth.message).font(.caption).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-                }
+        HStack(spacing: 12) {
+            Image(systemName: "leaf.fill")
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(Color.green)
+                .shadow(color: .green.opacity(0.45), radius: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Gartensteuerung")
+                    .font(.system(size: 27, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                Text("Dein Garten auf einen Blick")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.55))
             }
             Spacer()
-            Image(systemName: "bluetooth").font(.system(size: 24, weight: .semibold)).foregroundStyle(.cyan)
-                .padding(13).background(.white.opacity(0.08), in: Circle())
+            Image(systemName: "bluetooth")
+                .font(.system(size: 21, weight: .bold))
+                .foregroundStyle(.cyan)
+                .frame(width: 48, height: 48)
+                .background(.white.opacity(0.09), in: Circle())
+                .overlay(Circle().stroke(.cyan.opacity(0.35), lineWidth: 1))
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 7)
     }
 
     private var liveBanner: some View {
         HStack(spacing: 12) {
-            Circle().fill(bluetooth.connected ? Color.green : Color.orange).frame(width: 11, height: 11)
-                .shadow(color: (bluetooth.connected ? Color.green : Color.orange).opacity(0.7), radius: 7)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(bluetooth.connected ? "LIVE-VERBINDUNG" : "VERBINDUNG WIRD HERGESTELLT")
-                    .font(.caption.bold()).tracking(1).foregroundStyle(.white.opacity(0.7))
-                Text(bluetooth.message).font(.subheadline.bold()).foregroundStyle(.white).lineLimit(1)
-            }
-            Spacer(minLength: 4)
+            Circle()
+                .fill(bluetooth.connected ? Color.green : Color.orange)
+                .frame(width: 12, height: 12)
+                .shadow(color: (bluetooth.connected ? Color.green : Color.orange).opacity(0.8), radius: 8)
+            Text(bluetooth.connected ? "Daten werden live empfangen" : bluetooth.message)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Spacer(minLength: 2)
             Image(systemName: "antenna.radiowaves.left.and.right")
-                .font(.title2.bold()).foregroundStyle(.cyan)
+                .font(.title2.bold())
+                .foregroundStyle(.cyan)
         }
-        .padding(.horizontal, 16).padding(.vertical, 13)
-        .background(LinearGradient(colors: [Color.green.opacity(0.20), Color.cyan.opacity(0.10)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(bluetooth.connected ? Color.green.opacity(0.55) : Color.orange.opacity(0.45), lineWidth: 1))
+        .padding(.horizontal, 17)
+        .padding(.vertical, 15)
+        .background(LinearGradient(colors: [Color.green.opacity(0.22), Color(red: 0.02, green: 0.22, blue: 0.18).opacity(0.7)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 19))
+        .overlay(RoundedRectangle(cornerRadius: 19).stroke(bluetooth.connected ? Color.green.opacity(0.7) : Color.orange.opacity(0.55), lineWidth: 1.3))
     }
 
     private var windowCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("FENSTER", systemImage: "window.horizontal").font(.headline).foregroundStyle(.white.opacity(0.8))
-            HStack(spacing: 10) {
-                Image(systemName: windowText == "Geschlossen" ? "checkmark.circle.fill" : "window.horizontal")
-                    .font(.system(size: 28)).foregroundStyle(windowText == "Unbekannt" ? .orange : .green)
-                Text(windowText).font(.title2.bold()).foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 15) {
+            sectionHeading("Fenster", symbol: "window.casement")
+            HStack(spacing: 12) {
+                Image(systemName: windowText == "Geschlossen" ? "checkmark.circle.fill" : "window.casement")
+                    .font(.system(size: 31, weight: .medium))
+                    .foregroundStyle(windowText == "Unbekannt" ? .orange : .green)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(windowText)
+                        .font(.title3.bold())
+                        .foregroundStyle(.white)
+                    if let detail = bluetooth.status?.window_detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(detail.contains("Sicherheitspause") ? .orange : .white.opacity(0.65))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Fensterstatus")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                }
                 Spacer()
             }
-            if let detail = bluetooth.status?.window_detail, !detail.isEmpty {
-                HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: detail.contains("Sicherheitspause") ? "shield.lefthalf.filled" : (detail.contains("fährt") ? "arrow.triangle.2.circlepath" : "info.circle"))
-                        .foregroundStyle(detail.contains("Sicherheitspause") ? .orange : .cyan)
-                        .font(.headline)
-                    Text(detail)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(detail.contains("Sicherheitspause") ? .orange : .white.opacity(0.85))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(11)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-            }
             HStack(spacing: 10) {
-                CommandButton(title: "Öffnen", symbol: "arrow.up", color: .blue, disabled: !bluetooth.connected) { bluetooth.send("WINDOW_OPEN") }
-                CommandButton(title: "Schließen", symbol: "arrow.down", color: .indigo, disabled: !bluetooth.connected) { bluetooth.send("WINDOW_CLOSE") }
+                CommandButton(title: "Öffnen", symbol: "arrow.up", color: Color(red: 0.02, green: 0.48, blue: 0.78), disabled: !bluetooth.connected) {
+                    bluetooth.send("WINDOW_OPEN")
+                }
+                CommandButton(title: "Schließen", symbol: "arrow.down", color: Color(red: 0.42, green: 0.20, blue: 0.72), disabled: !bluetooth.connected) {
+                    bluetooth.send("WINDOW_CLOSE")
+                }
             }
             if let open = bluetooth.status?.window_auto_open_c, let close = bluetooth.status?.window_auto_close_c {
                 Text("Automatik: Öffnen ab \(open, specifier: "%.1f") °C · Schließen bis \(close, specifier: "%.1f") °C")
-                    .font(.caption).foregroundStyle(.white.opacity(0.6))
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.55))
             }
         }
-        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+        .gardenPanel(stroke: Color.cyan.opacity(0.45))
     }
 
     private var fanCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("VENTILATOR", systemImage: "fanblades.fill").font(.headline).foregroundStyle(.white.opacity(0.8))
+        VStack(alignment: .leading, spacing: 15) {
+            sectionHeading("Ventilator", symbol: "fanblades.fill")
             HStack {
-                Text(fanIsOn ? "Eingeschaltet" : (bluetooth.status?.fan == "OFF" ? "Ausgeschaltet" : "Status unbekannt"))
-                    .font(.title3.bold()).foregroundStyle(.white)
+                HStack(spacing: 9) {
+                    Image(systemName: "fanblades.fill")
+                        .font(.system(size: 27))
+                        .foregroundStyle(fanIsOn ? .green : .white.opacity(0.6))
+                    Text(fanIsOn ? "Eingeschaltet" : (bluetooth.status?.fan == "OFF" ? "Ausgeschaltet" : "Status unbekannt"))
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                }
                 Spacer()
-                Text(fanIsOn ? "EIN" : "AUS").font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(fanIsOn ? Color.green.opacity(0.2) : Color.gray.opacity(0.2), in: Capsule())
-                    .foregroundStyle(fanIsOn ? .green : .white.opacity(0.75))
+                Text(fanIsOn ? "EIN" : "AUS")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(fanIsOn ? Color.green.opacity(0.2) : Color.white.opacity(0.09), in: Capsule())
+                    .foregroundStyle(fanIsOn ? .green : .white.opacity(0.7))
             }
             HStack(spacing: 10) {
-                CommandButton(title: "EIN", symbol: "power", color: .blue, disabled: !bluetooth.connected) {
+                CommandButton(title: "Einschalten", symbol: "power", color: .green, disabled: !bluetooth.connected) {
                     bluetooth.send("FAN_ON")
                 }
-                CommandButton(title: "AUS", symbol: "power", color: .red, disabled: !bluetooth.connected) {
+                CommandButton(title: "Ausschalten", symbol: "power", color: .red, disabled: !bluetooth.connected) {
                     bluetooth.send("FAN_OFF")
                 }
             }
         }
-        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+        .gardenPanel(stroke: Color.blue.opacity(0.38))
     }
 
-    // Platzhalter für einen späteren zusätzlichen ESP-Schalter.
-    // Die Tasten bleiben deaktiviert, bis dessen ESP und Befehle eingerichtet sind.
+    // Vorbereiteter Platz für den später anzubindenden zusätzlichen ESP32-C3-Schalter.
     private var extraSwitchCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("ZUSÄTZLICHER SCHALTER", systemImage: "switch.2")
-                .font(.headline).foregroundStyle(.white.opacity(0.8))
+        VStack(alignment: .leading, spacing: 13) {
+            sectionHeading("Zusätzlicher Schalter", symbol: "switch.2")
             HStack {
-                Text("Noch nicht eingerichtet")
-                    .font(.subheadline.bold()).foregroundStyle(.white.opacity(0.75))
+                Image(systemName: "power")
+                    .font(.system(size: 25, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Noch nicht eingerichtet")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text("Wird später mit dem ESP32-C3 verbunden")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.55))
+                }
                 Spacer()
-                Text("OFFLINE")
-                    .font(.caption.bold()).padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Color.gray.opacity(0.2), in: Capsule())
-                    .foregroundStyle(.white.opacity(0.6))
+                Text("VORBEREITET")
+                    .font(.system(size: 9, weight: .heavy))
+                    .tracking(0.5)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(Color.white.opacity(0.09), in: Capsule())
+                    .foregroundStyle(.white.opacity(0.65))
             }
             HStack(spacing: 10) {
-                CommandButton(title: "EIN", symbol: "power", color: .blue, disabled: true) {}
-                CommandButton(title: "AUS", symbol: "power", color: .red, disabled: true) {}
+                CommandButton(title: "Einschalten", symbol: "power", color: .green, disabled: true) {}
+                CommandButton(title: "Ausschalten", symbol: "power", color: .red, disabled: true) {}
             }
-            Text("Für einen weiteren ESP32-C3 vorbereitet. Sobald das Gerät eingerichtet ist, aktivieren wir die Steuerung.")
-                .font(.caption).foregroundStyle(.white.opacity(0.55))
         }
-        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+        .gardenPanel(stroke: Color.white.opacity(0.2))
     }
 
     private var connectionCard: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label("ANLAGENVERBINDUNG", systemImage: "network").font(.headline).foregroundStyle(.white.opacity(0.8))
-            HStack { Text("Bluetooth"); Spacer(); Text(bluetooth.connected ? "Verbunden" : "Getrennt").foregroundStyle(bluetooth.connected ? .green : .orange) }
-            HStack { Text("WLAN am Hauptgerät"); Spacer(); Text(wifiText).foregroundStyle(wifiColor) }
-            HStack { Text("IP-Adresse"); Spacer(); Text(bluetooth.status?.ip ?? "—").monospaced().foregroundStyle(.white.opacity(0.8)) }
-            HStack { Text("Letzte Aktualisierung"); Spacer(); Text(bluetooth.lastUpdate?.formatted(date: .omitted, time: .standard) ?? "—").foregroundStyle(.white.opacity(0.8)) }
+        VStack(alignment: .leading, spacing: 11) {
+            sectionHeading("Verbindung", symbol: "network")
+            connectionRow("Bluetooth", value: bluetooth.connected ? "Verbunden" : "Getrennt", good: bluetooth.connected)
+            connectionRow("WLAN am Hauptgerät", value: wifiText, good: bluetooth.status?.wifi == true)
+            connectionRow("IP-Adresse", value: bluetooth.status?.ip ?? "—")
+            connectionRow("Letzte Aktualisierung", value: bluetooth.lastUpdate?.formatted(date: .omitted, time: .standard) ?? "—")
         }
-        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
-        .padding(16).background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+        .gardenPanel(stroke: Color.white.opacity(0.16))
     }
 
-    private var wifiText: String { bluetooth.status?.wifi == true ? "Verbunden" : (bluetooth.status?.wifi == false ? "Getrennt" : "Unbekannt") }
-    private var wifiColor: Color { bluetooth.status?.wifi == true ? .green : .orange }
+    private func sectionHeading(_ title: String, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.headline.weight(.bold))
+            .foregroundStyle(.white.opacity(0.92))
+    }
+
+    private func connectionRow(_ title: String, value: String, good: Bool? = nil) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.white.opacity(0.62))
+            Spacer()
+            Text(value).fontWeight(.semibold).foregroundStyle(good == nil ? .white : (good! ? .green : .orange))
+        }
+        .font(.caption)
+    }
+
+    private var wifiText: String {
+        bluetooth.status?.wifi == true ? "Verbunden" : (bluetooth.status?.wifi == false ? "Getrennt" : "Unbekannt")
+    }
 
     private var footer: some View {
-        Text("Die Bedienung erfolgt direkt per Bluetooth. Die anderen Garten-ESP bleiben unverändert.")
-            .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.45)).padding(.horizontal, 12)
+        Text("Gartensteuerung · Lokale Bedienung über Bluetooth")
+            .font(.caption2)
+            .foregroundStyle(.white.opacity(0.38))
+            .padding(.top, 2)
     }
 }
 
@@ -184,14 +241,25 @@ private struct TemperatureCard: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: icon).font(.title2).foregroundStyle(tint)
-            Text(title).font(.caption.bold()).tracking(1).foregroundStyle(.white.opacity(0.6))
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white.opacity(0.72))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value.map { String(format: "%.1f °C", $0) } ?? "— °C")
-                .font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white).minimumScaleFactor(0.75).lineLimit(1)
+                .font(.system(size: 27, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(LinearGradient(colors: [tint.opacity(0.18), Color.white.opacity(0.055)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22))
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .padding(15)
+        .background(LinearGradient(colors: [tint.opacity(0.25), tint.opacity(0.07), Color.white.opacity(0.035)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 21))
+        .overlay(RoundedRectangle(cornerRadius: 21).stroke(tint.opacity(0.55), lineWidth: 1.1))
     }
 }
 
@@ -204,9 +272,27 @@ private struct CommandButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.subheadline.bold()).frame(maxWidth: .infinity).padding(.vertical, 14)
-                .foregroundStyle(.white).background(color.opacity(disabled ? 0.3 : 0.9), in: RoundedRectangle(cornerRadius: 14))
+            VStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 20, weight: .bold))
+                Text(title).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 62)
+            .foregroundStyle(.white.opacity(disabled ? 0.4 : 1))
+            .background(LinearGradient(colors: [color.opacity(disabled ? 0.22 : 0.82), color.opacity(disabled ? 0.12 : 0.52)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(color.opacity(disabled ? 0.18 : 0.8), lineWidth: 1.1))
         }
         .disabled(disabled)
+    }
+}
+
+private extension View {
+    func gardenPanel(stroke: Color) -> some View {
+        self
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [Color.white.opacity(0.105), Color.white.opacity(0.045)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 23))
+            .overlay(RoundedRectangle(cornerRadius: 23).stroke(stroke, lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 12, x: 0, y: 6)
     }
 }
