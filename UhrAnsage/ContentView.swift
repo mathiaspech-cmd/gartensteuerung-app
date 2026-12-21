@@ -1,16 +1,13 @@
 import SwiftUI
 import Combine
-import ActivityKit
-import AlarmKit
 import CoreLocation
 import AVFoundation
 import BackgroundTasks
-
-struct ClockAlarmMetadata: AlarmMetadata, Codable, Hashable { }
+import UserNotifications
 
 private let weatherTaskID = "de.mathiaspech.uhransage.wetter"
 private let weatherSoundName = "Wetter7.caf"
-private let weatherAlarmID = UUID(uuidString: "00000000-0000-0000-0000-000000000007")!
+private let notificationPrefix = "uhransage.stunde."
 
 @MainActor
 final class LocationProvider: NSObject, CLLocationManagerDelegate {
@@ -27,7 +24,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         if status == .denied || status == .restricted {
             throw NSError(domain: "UhrAnsage", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Bitte erlaube den Standortzugriff in den iPhone-Einstellungen."])
+                userInfo: [NSLocalizedDescriptionKey: "Bitte erlaube den Standortzugriff in den iPhone-Einstellungen."])
         }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
@@ -67,9 +64,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 private struct WeatherResponse: Decodable {
     struct Current: Decodable {
         let temperature_2m: Double
-        let apparent_temperature: Double?
         let weather_code: Int
-        let precipitation: Double?
     }
     struct Daily: Decodable {
         let temperature_2m_max: [Double]
@@ -81,20 +76,20 @@ private struct WeatherResponse: Decodable {
 }
 
 @MainActor
-private final class WeatherSpeaker {
-    static func makeWeatherAudio(latitude: Double, longitude: Double) async throws -> String {
+private enum WeatherSpeaker {
+    static func makeWeatherAudio(latitude: Double, longitude: Double) async throws {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
             URLQueryItem(name: "longitude", value: String(longitude)),
-            URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,weather_code,precipitation"),
+            URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
             URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
             URLQueryItem(name: "forecast_days", value: "1"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
         let (data, _) = try await URLSession.shared.data(from: components.url!)
         let weather = try JSONDecoder().decode(WeatherResponse.self, from: data)
-        let place = try await cityName(latitude: latitude, longitude: longitude)
+        let place = await cityName(latitude: latitude, longitude: longitude)
         let temp = Int(weather.current.temperature_2m.rounded())
         let low = Int((weather.daily.temperature_2m_min.first ?? Double(temp)).rounded())
         let high = Int((weather.daily.temperature_2m_max.first ?? Double(temp)).rounded())
@@ -102,10 +97,9 @@ private final class WeatherSpeaker {
         let description = weatherDescription(weather.current.weather_code)
         let phrase = "Guten Morgen! Es ist 7 Uhr. Das Wetter an deinem aktuellen Standort bei \(place): \(description), derzeit \(temp) Grad. Heute werden es zwischen \(low) und \(high) Grad. Die Regenwahrscheinlichkeit beträgt \(rain) Prozent. Ich wünsche dir einen schönen Tag."
         try await createSpeechFile(text: phrase)
-        return phrase
     }
 
-    private static func cityName(latitude: Double, longitude: Double) async throws -> String {
+    private static func cityName(latitude: Double, longitude: Double) async -> String {
         var c = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/reverse")!
         c.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
@@ -113,7 +107,6 @@ private final class WeatherSpeaker {
             URLQueryItem(name: "language", value: "de"),
             URLQueryItem(name: "format", value: "json")
         ]
-        // Reverse geocoding is optional; the weather still works if no place name is returned.
         guard let url = c.url,
               let (data, _) = try? await URLSession.shared.data(from: url),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -179,14 +172,13 @@ private final class WeatherSpeaker {
     }
 }
 
-@available(iOS 26.1, *)
 @MainActor
 final class AlarmViewModel: ObservableObject {
     @Published var status = "Noch nicht eingerichtet"
     @Published var isWorking = false
     @Published var weatherStatus = "Wetteransage noch nicht vorbereitet"
-    private let manager = AlarmManager.shared
     private let location = LocationProvider()
+    private let center = UNUserNotificationCenter.current()
 
     private func phrase(_ hour: Int) -> String {
         switch hour {
@@ -200,37 +192,40 @@ final class AlarmViewModel: ObservableObject {
     func setup() {
         guard !isWorking else { return }
         isWorking = true
-        status = "Alarmberechtigung wird angefragt …"
+        status = "Mitteilungsberechtigung wird angefragt …"
         Task {
             defer { isWorking = false }
             do {
-                let authorization = try await manager.requestAuthorization()
-                guard authorization == .authorized else {
-                    status = "Bitte erlaube Uhr-Ansage den Zugriff auf Alarme."
+                let allowed = try await center.requestAuthorization(options: [.alert, .sound])
+                guard allowed else {
+                    status = "Bitte erlaube Mitteilungen und Töne für Uhr-Ansage in den iPhone-Einstellungen."
                     return
                 }
-                let existing = Set(try manager.alarms.map(\.id))
-                var added = 0
-                let weekdays: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
+
+                let pending = await center.pendingNotificationRequests()
+                let oldIDs = pending.map(\.identifier).filter { $0.hasPrefix(notificationPrefix) }
+                center.removePendingNotificationRequests(withIdentifiers: oldIDs)
+
                 for hour in 7...22 {
-                    let id = UUID(uuidString: String(format:"00000000-0000-0000-0000-%012d",hour))!
-                    if existing.contains(id) { continue }
-                    let time = Alarm.Schedule.Relative.Time(hour: hour, minute: 0)
-                    let recurrence = Alarm.Schedule.Relative.Recurrence.weekly(weekdays)
-                    let schedule = Alarm.Schedule.Relative(time: time, repeats: recurrence)
-                    let alert = AlarmPresentation.Alert(title:LocalizedStringResource(stringLiteral: phrase(hour)))
-                    let attributes = AlarmAttributes<ClockAlarmMetadata>(
-                        presentation:AlarmPresentation(alert:alert),
-                        metadata:ClockAlarmMetadata(),
-                        tintColor:.orange)
-                    let soundName = hour == 7 ? weatherSoundName : "Ansage\(hour).caf"
-                    let config = AlarmManager.AlarmConfiguration.alarm(
-                        schedule:.relative(schedule), attributes:attributes,
-                        sound:AlertConfiguration.AlertSound.named(soundName))
-                    let _ = try await manager.schedule(id:id, configuration:config)
-                    added += 1
+                    let content = UNMutableNotificationContent()
+                    content.title = "Uhr-Ansage"
+                    if hour == 7 {
+                        content.body = "Guten Morgen! Deine Wetteransage."
+                        content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: weatherSoundName))
+                    } else {
+                        content.body = phrase(hour)
+                        content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "Ansage\(hour).caf"))
+                    }
+                    content.threadIdentifier = "uhransage-stunden"
+                    var components = DateComponents()
+                    components.hour = hour
+                    components.minute = 0
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+                    let request = UNNotificationRequest(
+                        identifier: "\(notificationPrefix)\(hour)", content: content, trigger: trigger)
+                    try await center.add(request)
                 }
-                status = added == 0 ? "Die Ansagen sind bereits eingerichtet." : "\(added) stündliche Ansagen eingerichtet."
+                status = "Die stündlichen Ansagen sind eingerichtet. Die Mitteilungen verschwinden automatisch."
                 await refreshWeather()
                 WeatherBackground.scheduleNext()
             } catch {
@@ -244,9 +239,8 @@ final class AlarmViewModel: ObservableObject {
             let current = try await location.requestLocation()
             UserDefaults.standard.set(current.coordinate.latitude, forKey: "weatherLatitude")
             UserDefaults.standard.set(current.coordinate.longitude, forKey: "weatherLongitude")
-            let _ = try await WeatherSpeaker.makeWeatherAudio(
+            try await WeatherSpeaker.makeWeatherAudio(
                 latitude: current.coordinate.latitude, longitude: current.coordinate.longitude)
-            try await replaceSevenOClockAlarm()
             weatherStatus = "Wetteransage für deinen aktuellen Standort ist vorbereitet."
         } catch {
             weatherStatus = "Wetter konnte nicht aktualisiert werden: \(error.localizedDescription)"
@@ -258,29 +252,12 @@ final class AlarmViewModel: ObservableObject {
         guard defaults.object(forKey: "weatherLatitude") != nil,
               defaults.object(forKey: "weatherLongitude") != nil else { return }
         do {
-            let lat = defaults.double(forKey: "weatherLatitude")
-            let lon = defaults.double(forKey: "weatherLongitude")
-            _ = try await WeatherSpeaker.makeWeatherAudio(latitude: lat, longitude: lon)
-            try await replaceSevenOClockAlarm()
+            try await WeatherSpeaker.makeWeatherAudio(
+                latitude: defaults.double(forKey: "weatherLatitude"),
+                longitude: defaults.double(forKey: "weatherLongitude"))
         } catch {
-            // The last successfully prepared weather recording remains in place.
+            // Die zuletzt erfolgreich vorbereitete Wetteransage bleibt erhalten.
         }
-    }
-
-    private func replaceSevenOClockAlarm() async throws {
-        let existing = Set(try manager.alarms.map(\.id))
-        if existing.contains(weatherAlarmID) { try await manager.cancel(id: weatherAlarmID) }
-        let days: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
-        let time = Alarm.Schedule.Relative.Time(hour: 7, minute: 0)
-        let schedule = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
-        let alert = AlarmPresentation.Alert(title: "Guten Morgen! Hier ist das Wetter.")
-        let attributes = AlarmAttributes<ClockAlarmMetadata>(
-            presentation: AlarmPresentation(alert: alert),
-            metadata: ClockAlarmMetadata(), tintColor: .orange)
-        let config = AlarmManager.AlarmConfiguration.alarm(
-            schedule: .relative(schedule), attributes: attributes,
-            sound: .named(weatherSoundName))
-        try await manager.schedule(id: weatherAlarmID, configuration: config)
     }
 }
 
@@ -289,6 +266,7 @@ enum WeatherBackground {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: weatherTaskID, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
             scheduleNext()
+            task.expirationHandler = { task.setTaskCompleted(success: false) }
             Task { @MainActor in
                 let model = AlarmViewModel()
                 await model.refreshWeatherInBackground()
@@ -306,7 +284,6 @@ enum WeatherBackground {
     }
 }
 
-@available(iOS 26.1, *)
 struct ContentView: View {
     @StateObject private var model = AlarmViewModel()
     var body: some View {
