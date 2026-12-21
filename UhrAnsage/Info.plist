@@ -5,10 +5,13 @@
 <key>CFBundleIdentifier</key><string>de.mathiaspech.uhransage</string>
 <key>CFBundleName</key><string>Uhr-Ansage</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>NSAlarmKitUsageDescription</key><string>Uhr-Ansage verwendet Alarme, um die Uhrzeit stündlich von 7 bis 22 Uhr anzusagen.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Uhr-Ansage benötigt deinen Standort, um morgens das Wetter an deinem aktuellen Aufenthaltsort anzusagen.</string>
+<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>de.mathiaspech.uhransage.wetter</string></array>
+<key>UIBackgroundModes</key><array><string>fetch</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 </dict></plist>
