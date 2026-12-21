@@ -32,3 +32,40 @@ workflows:
     artifacts:
       - build/Gartensteuerung-unsigned.ipa
       - /tmp/xcodebuild_logs/*.log
+
+  uhr-ansage-ios:
+    name: Uhr-Ansage iOS (unsignierte IPA)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Deutsche Sprachdateien erzeugen
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR/UhrAnsage"
+          for hour in {7..22}; do
+            case "$hour" in
+              9) phrase="Es ist 9 Uhr Frühstück" ;;
+              12) phrase="Es ist 12 Uhr Mittag" ;;
+              16) phrase="Es ist 16 Uhr Feierabend" ;;
+              *) phrase="Es ist $hour Uhr" ;;
+            esac
+            say -v Anna -o "Ansage${hour}.aiff" "$phrase"
+            afconvert -f caff -d LEI16@44100 "Ansage${hour}.aiff" "Ansage${hour}.caf"
+            rm "Ansage${hour}.aiff"
+          done
+      - name: Uhr-Ansage bauen
+        script: |
+          set -e
+          xcodebuild -project "$CM_BUILD_DIR/UhrAnsage/UhrAnsage.xcodeproj" -scheme UhrAnsage -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$CM_BUILD_DIR/build/UhrAnsageDerivedData" CODE_SIGNING_ALLOWED=NO build
+      - name: Unsigned IPA paketieren
+        script: |
+          set -e
+          mkdir -p "$CM_BUILD_DIR/build/UhrAnsagePayload"
+          cp -R "$CM_BUILD_DIR/build/UhrAnsageDerivedData/Build/Products/Release-iphoneos/UhrAnsage.app" "$CM_BUILD_DIR/build/UhrAnsagePayload/"
+          cd "$CM_BUILD_DIR/build"
+          /usr/bin/zip -r Uhr-Ansage-unsigned.ipa UhrAnsagePayload
+    artifacts:
+      - build/Uhr-Ansage-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
