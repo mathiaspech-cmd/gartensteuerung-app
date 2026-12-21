@@ -13,6 +13,8 @@ struct PlasteStatus: Decodable {
     let window_data_valid: Bool?
     let fan: String?
     let fan_data_valid: Bool?
+    let extra_relay: String?
+    let extra_relay_data_valid: Bool?
     let window_auto_open_c: Double?
     let window_auto_close_c: Double?
     let time_epoch: Int?
