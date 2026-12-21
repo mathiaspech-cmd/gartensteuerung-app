@@ -182,9 +182,9 @@ final class AlarmViewModel: ObservableObject {
 
     private func phrase(_ hour: Int) -> String {
         switch hour {
-        case 9: return "Es ist 9 Uhr Frühstück"
-        case 12: return "Es ist 12 Uhr Mittag"
-        case 16: return "Es ist 16 Uhr Feierabend"
+        case 9: return "Frühstück"
+        case 12: return "Mittag"
+        case 16: return "Feierabend"
         default: return "Es ist \(hour) Uhr"
         }
     }
@@ -192,33 +192,31 @@ final class AlarmViewModel: ObservableObject {
     func setup() {
         guard !isWorking else { return }
         isWorking = true
-        status = "Mitteilungsberechtigung wird angefragt …"
+        status = "Tonberechtigung wird angefragt …"
         Task {
             defer { isWorking = false }
             do {
-                let allowed = try await center.requestAuthorization(options: [.alert, .sound])
+                let allowed = try await center.requestAuthorization(options: [.sound])
                 guard allowed else {
-                    status = "Bitte erlaube Mitteilungen und Töne für Uhr-Ansage in den iPhone-Einstellungen."
+                    status = "Bitte erlaube Töne für Uhr-Ansage in den iPhone-Einstellungen."
                     return
                 }
 
-                // Alte und eventuell doppelt angelegte Uhr-Ansagen vollständig entfernen.
-                // Danach wird pro Stunde genau eine wiederkehrende Mitteilung eingerichtet.
-                center.removeAllPendingNotificationRequests()
+                // Nur die Uhr-Ansagen dieser App entfernen. Andere App-Mitteilungen bleiben unberührt.
+                let identifiers = (7...22).map { "\(notificationPrefix)\($0)" }
+                center.removePendingNotificationRequests(withIdentifiers: identifiers)
                 center.removeAllDeliveredNotifications()
 
                 for hour in 7...22 {
                     let content = UNMutableNotificationContent()
-                    content.title = "Uhr-Ansage"
+                    content.title = ""
                     if hour == 7 {
-                        content.body = "Guten Morgen! Deine Wetteransage."
+                        content.body = ""
                         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: weatherSoundName))
                     } else {
-                        content.body = phrase(hour)
+                        content.body = ""
                         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "Ansage\(hour).caf"))
                     }
-                    content.threadIdentifier = "uhransage-stunden"
-                    content.interruptionLevel = .active
 
                     var components = DateComponents()
                     components.hour = hour
@@ -228,7 +226,7 @@ final class AlarmViewModel: ObservableObject {
                         identifier: "\(notificationPrefix)\(hour)", content: content, trigger: trigger)
                     try await center.add(request)
                 }
-                status = "Die stündlichen Ansagen sind eingerichtet. Pro Stunde wird nur eine Ansage ausgelöst."
+                status = "Die stündlichen Töne sind eingerichtet. Jede Tondatei wird von iOS einmal abgespielt."
                 await refreshWeather()
                 WeatherBackground.scheduleNext()
             } catch {
