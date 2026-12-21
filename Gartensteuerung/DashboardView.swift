@@ -15,6 +15,14 @@ struct DashboardView: View {
     }
 
     private var fanIsOn: Bool { bluetooth.status?.fan == "ON" }
+    private var extraRelayIsOn: Bool { bluetooth.status?.extra_relay == "ON" }
+    private var extraRelayText: String {
+        switch bluetooth.status?.extra_relay ?? "UNKNOWN" {
+        case "ON": return "Eingeschaltet"
+        case "OFF": return "Ausgeschaltet"
+        default: return "Status unbekannt"
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -169,37 +177,40 @@ struct DashboardView: View {
         .gardenPanel(stroke: Color.blue.opacity(0.38))
     }
 
-    // Vorbereiteter Platz für den später anzubindenden zusätzlichen ESP32-C3-Schalter.
+    // Zusatz-Relais: ESP-01S auf HW-598, erreichbar ueber den Haupt-ESP32-C3.
     private var extraSwitchCard: some View {
         VStack(alignment: .leading, spacing: 13) {
-            sectionHeading("Zusätzlicher Schalter", symbol: "switch.2")
+            sectionHeading("Zusatzrelais", symbol: "switch.2")
             HStack {
                 Image(systemName: "power")
                     .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .foregroundStyle(extraRelayIsOn ? .green : .white.opacity(0.6))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Noch nicht eingerichtet")
+                    Text(extraRelayText)
                         .font(.headline)
                         .foregroundStyle(.white)
-                    Text("Wird später mit dem ESP32-C3 verbunden")
+                    Text("ESP-01S · HW-598")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 Spacer()
-                Text("VORBEREITET")
-                    .font(.system(size: 9, weight: .heavy))
-                    .tracking(0.5)
-                    .padding(.horizontal, 9)
+                Text(extraRelayIsOn ? "EIN" : "AUS")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.09), in: Capsule())
-                    .foregroundStyle(.white.opacity(0.65))
+                    .background(extraRelayIsOn ? Color.green.opacity(0.2) : Color.white.opacity(0.09), in: Capsule())
+                    .foregroundStyle(extraRelayIsOn ? .green : .white.opacity(0.7))
             }
             HStack(spacing: 10) {
-                CommandButton(title: "Einschalten", symbol: "power", color: .green, disabled: true) {}
-                CommandButton(title: "Ausschalten", symbol: "power", color: .red, disabled: true) {}
+                CommandButton(title: "Einschalten", symbol: "power", color: .green, disabled: !bluetooth.connected) {
+                    bluetooth.send("RELAY_ON")
+                }
+                CommandButton(title: "Ausschalten", symbol: "power", color: .red, disabled: !bluetooth.connected) {
+                    bluetooth.send("RELAY_OFF")
+                }
             }
         }
-        .gardenPanel(stroke: Color.white.opacity(0.2))
+        .gardenPanel(stroke: Color.green.opacity(0.38))
     }
 
     private var connectionCard: some View {
