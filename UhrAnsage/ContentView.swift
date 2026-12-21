@@ -25,21 +25,30 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     func requestLocation() async throws -> CLLocation {
         let status = manager.authorizationStatus
-        if status == .notDetermined {
-            manager.requestWhenInUseAuthorization()
-        } else if status == .denied || status == .restricted {
+        if status == .denied || status == .restricted {
             throw NSError(domain: "UhrAnsage", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Bitte erlaube den Standortzugriff in den iPhone-Einstellungen."])
         }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
-            manager.requestLocation()
+            if status == .notDetermined {
+                manager.requestWhenInUseAuthorization()
+            } else {
+                manager.requestLocation()
+            }
         }
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
-            manager.requestLocation()
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            if continuation != nil { manager.requestLocation() }
+        case .denied, .restricted:
+            continuation?.resume(throwing: NSError(domain: "UhrAnsage", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Standortzugriff wurde nicht erlaubt."]))
+            continuation = nil
+        default:
+            break
         }
     }
 
@@ -260,7 +269,7 @@ final class AlarmViewModel: ObservableObject {
 
     private func replaceSevenOClockAlarm() async throws {
         let existing = Set(try manager.alarms.map(\.id))
-        if existing.contains(weatherAlarmID) { try manager.cancel(id: weatherAlarmID) }
+        if existing.contains(weatherAlarmID) { try await manager.cancel(id: weatherAlarmID) }
         let days: [Locale.Weekday] = [.monday,.tuesday,.wednesday,.thursday,.friday,.saturday,.sunday]
         let time = Alarm.Schedule.Relative.Time(hour: 7, minute: 0)
         let schedule = Alarm.Schedule.Relative(time: time, repeats: .weekly(days))
