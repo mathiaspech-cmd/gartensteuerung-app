@@ -347,12 +347,12 @@ struct WindowAutomationSettingsView: View {
                     Button { save() } label: {
                         HStack {
                             Spacer()
-                            if bluetooth.commandInProgress { ProgressView().padding(.trailing, 5) }
+                            if bluetooth.windowSettingsSaving { ProgressView().padding(.trailing, 5) }
                             Text("Einstellungen speichern").fontWeight(.semibold)
                             Spacer()
                         }
                     }
-                    .disabled(!bluetooth.connected || bluetooth.commandInProgress)
+                    .disabled(!bluetooth.connected || bluetooth.commandInProgress || bluetooth.windowSettingsSaving)
                     if !bluetooth.connected {
                         Label("Bitte zuerst Bluetooth verbinden.", systemImage: "bluetooth")
                             .font(.caption).foregroundStyle(.orange)
