@@ -358,8 +358,12 @@ struct WindowAutomationSettingsView: View {
                             .font(.caption).foregroundStyle(.orange)
                     }
                     if !info.isEmpty {
-                        Text(info).font(.caption)
-                            .foregroundStyle(info.hasPrefix("Fehler") ? .red : .green)
+                        Text(info).font(.caption).foregroundStyle(.red)
+                    }
+                    if !bluetooth.windowSettingsMessage.isEmpty {
+                        Text(bluetooth.windowSettingsMessage).font(.caption)
+                            .foregroundStyle(bluetooth.windowSettingsSaving ? .orange :
+                                (bluetooth.windowSettingsMessage.hasPrefix("Fehler") ? .red : .green))
                     }
                 }
             }
@@ -388,7 +392,7 @@ struct WindowAutomationSettingsView: View {
             info = "Fehler: Öffnen muss höher als Schließen sein (je −10 bis 60 °C)."
             return
         }
-        bluetooth.send("SET_WINDOW_AUTO:\(open):\(close)")
-        info = "Werte werden an den Haupt-ESP32-C3 gesendet."
+        bluetooth.saveWindowAutomation(open: open, close: close)
+        info = ""
     }
 }
