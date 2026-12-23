@@ -28,6 +28,12 @@ final class BluetoothController: NSObject, ObservableObject {
     @Published var message = "Suche Gartensteuerung …"
     @Published var lastUpdate: Date?
     @Published var commandInProgress = false
+    @Published var windowSettingsSaving = false
+    @Published var windowSettingsMessage = ""
+
+    private var pendingWindowOpen: Double?
+    private var pendingWindowClose: Double?
+    private var windowSettingsTimeoutTimer: Timer?
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
@@ -74,6 +80,28 @@ final class BluetoothController: NSObject, ObservableObject {
         commandInProgress = true
         message = "Sende: \(command)"
         sendNextCommand()
+    }
+
+    func saveWindowAutomation(open: Double, close: Double) {
+        guard connected else {
+            windowSettingsMessage = "Fehler: Keine Bluetooth-Verbindung."
+            return
+        }
+        pendingWindowOpen = open
+        pendingWindowClose = close
+        windowSettingsSaving = true
+        windowSettingsMessage = "Einstellungen werden gespeichert …"
+        windowSettingsTimeoutTimer?.invalidate()
+        windowSettingsTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.windowSettingsSaving else { return }
+                self.windowSettingsSaving = false
+                self.pendingWindowOpen = nil
+                self.pendingWindowClose = nil
+                self.windowSettingsMessage = "Fehler: Keine Speicherbestätigung vom Haupt-ESP32-C3 erhalten."
+            }
+        }
+        send("SET_WINDOW_AUTO:\(open):\(close)")
     }
 
     private func sendNextCommand() {
@@ -208,6 +236,14 @@ extension BluetoothController: CBCentralManagerDelegate {
         statusCharacteristic = nil
         self.peripheral = nil
         resetCommandQueue()
+        if windowSettingsSaving {
+            windowSettingsTimeoutTimer?.invalidate()
+            windowSettingsTimeoutTimer = nil
+            windowSettingsSaving = false
+            pendingWindowOpen = nil
+            pendingWindowClose = nil
+            windowSettingsMessage = "Fehler: Bluetooth-Verbindung während des Speicherns getrennt."
+        }
         message = "Verbindung getrennt – suche erneut"
         scheduleReconnect()
     }
@@ -272,6 +308,20 @@ extension BluetoothController: CBPeripheralDelegate {
             let decoded = try JSONDecoder().decode(PlasteStatus.self, from: data)
             status = decoded
             lastUpdate = Date()
+            if windowSettingsSaving,
+               let sollAuf = pendingWindowOpen,
+               let sollZu = pendingWindowClose,
+               let istAuf = decoded.window_auto_open_c,
+               let istZu = decoded.window_auto_close_c,
+               abs(istAuf - sollAuf) < 0.06,
+               abs(istZu - sollZu) < 0.06 {
+                windowSettingsTimeoutTimer?.invalidate()
+                windowSettingsTimeoutTimer = nil
+                windowSettingsSaving = false
+                pendingWindowOpen = nil
+                pendingWindowClose = nil
+                windowSettingsMessage = "Einstellungen erfolgreich im Haupt-ESP32-C3 gespeichert."
+            }
             if !commandInProgress {
                 message = "Daten werden live empfangen"
             }
